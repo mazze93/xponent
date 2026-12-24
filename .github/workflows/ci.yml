@@ -1,0 +1,27 @@
+name: Xponent
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node Tests/check.js
+      - run: node --test Tests/native.test.js
+      - run: python3 Tests/build.py
+        if: runner.os == 'macOS'
+      - run: python Tests/build.py
+        if: runner.os == 'Windows'
+      - run: git diff --exit-code -- Mapping
+      - name: Check Windows x64 Mixxx installation and executable version
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./Tests/mixxx.ps1
