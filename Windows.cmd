@@ -9,6 +9,7 @@ if not exist "%LOCALAPPDATA%\Mixxx\" (
 if not exist "%dest%\" mkdir "%dest%" || goto failed
 for %%F in (Xponent01.js Xponent01.midi.xml) do (
  if not exist "%~dp0Mapping\%%F" goto failed
+ for %%G in ("%~dp0Mapping\%%F") do if %%~zG EQU 0 goto failed
  if exist "%dest%\%%F" (
   fc /b "%~dp0Mapping\%%F" "%dest%\%%F" >nul || goto conflict
  )

@@ -30,6 +30,12 @@ XP.init = function() {
     XP.mode(true);
     XP.setup(0);
     XP.setup(1);
+    XP.decks.forEach(function(d){
+        ["volume","pregain","rate"].forEach(function(k){engine.softTakeover(d.group,k,true);});
+        [1,2,3].forEach(function(i){engine.softTakeover(XP.eq(d.group),"parameter"+i,true);});
+    });
+    engine.softTakeover("[Master]","crossfader",true);
+    engine.softTakeover("[Master]","headMix",true);
 };
 XP.shutdown = function() {
     XP.connections.forEach(function(link){link.disconnect();});

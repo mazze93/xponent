@@ -55,3 +55,10 @@ test('incomplete package fails before copy',()=>{
     run(1);
     assert(!fs.existsSync(path.join(target,files[0])));
 });
+test('empty XML fails before copying a script',()=>{
+    const {base,src,target,run}=setup();
+    fs.mkdirSync(base,{recursive:true});
+    fs.writeFileSync(path.join(src,'Mapping',files[1]),'');
+    run(1);
+    assert(!fs.existsSync(path.join(target,files[0])));
+});
