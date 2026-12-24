@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="An independent Torq revival for the M-Audio Xponent. Two decks, local playback, and a portable USB edition.">
+<title>Controller guide • Xponent</title><link rel="stylesheet" href="style.css"></head>
+<body><header><a class="logo" href="index.html"><b>X</b>PONENT</a><nav aria-label="Main"><a href="index.html">Decks</a><a href="guide.html" aria-current="page">Guide</a><a href="log.html">Build log</a><a href="https://github.com/mazze93/xponent">GitHub ↗</a></nav></header>
+<main><section><small>Field guide / Bank A</small><h1>First spin.</h1>
+<p class="intro">Keep speakers disconnected. Start with the controls, then check the audio paths separately.</p>
+<a href="index.html#downloads">Choose a download →</a></section>
+<article><h2>01 / Open</h2><div><h3>Extract the whole ZIP.</h3>
+<p>For USB, open <code>Xponent.html</code> in desktop Chrome or Edge. On Windows, launch <code>Xponent.exe</code> from its extracted folder. On Mac, use About This Mac to choose Apple silicon or Intel, then open <code>Xponent.app</code>. If blocked, use USB and leave system protections enabled.</p>
+<p>The desktop runtime can leave settings on your computer. The app reads tracks you select. Deck state resets on close. Save captures before quitting.</p></div></article>
+<article><h2>02 / MIDI</h2><div><h3>Test the controller silently.</h3><ol>
+<li>Connect power and USB. Choose Bank A. Let the wheels calibrate untouched.</li>
+<li>Check <strong>Capture only</strong>, choose <strong>Connect MIDI</strong>, allow MIDI and select the Xponent control input. Avoid the external DIN port.</li>
+<li>Press Play twice on each side. Watch the event count. Save the trace, verify the download, then clear it before changing ports.</li>
+<li>Leave capture mode. Move faders through the onscreen values to pick them up. Both output levels start at zero.</li></ol><a href="https://github.com/mazze93/xponent/blob/main/portable/START.md">Full calibration sequence →</a></div></article>
+<article><h2>03 / Mix</h2><div><h3>Load tracks you own.</h3><p>Choose Add tracks, then Load A or Load B on a stopped deck. Click the waveform to seek. SET stores a cue. CUE stops and returns. Press an empty number to store a QuickCue, press it again to recall, or Shift-click to clear.</p>
+<p>Tap the original tempo on each deck or enter BPM. Sync matches tempo within the pitch range. Align the beats yourself. Loop lengths use the entered BPM. Each deck has three effects slots. Changing algorithms switches the slot off and cuts its tail.</p></div></article>
+<article><h2>04 / Cue</h2><div><h3>Verify the physical jacks.</h3><p>Choose the system output before launching. Independent cue requires one four-channel endpoint. Keep speakers unplugged, Main at zero and the deck level down. Enable Phones on one playing deck, then slowly raise the headphone level. Verify the main output remains silent with a meter before attaching monitors. Stop if uncertain.</p>
+<p>Swapping pairs mutes both. If the device changes, save the trace and reopen. Physical routing remains unverified.</p></div></article>
+<section><h2>Troubleshooting</h2>
+<details><summary>No MIDI input</summary><p>Check power and USB, close other controller apps and check site MIDI permission. Try desktop Chrome or Edge. Record the OS, browser and exact error without sharing serial numbers.</p></details>
+<details><summary>Only two output channels</summary><p>The app leaves separate cue disabled. Two independent stereo endpoints cannot be combined in this build.</p></details>
+<details><summary>Verify a ZIP</summary><p>Download SHA256SUMS.txt from the same release. Compare the digest for your exact ZIP with the output below. If they differ, do not launch the archive.</p><pre>macOS · shasum -a 256 Xponent-*.zip
+PowerShell · Get-FileHash Xponent-*.zip -Algorithm SHA256</pre></details>
+<details><summary>What still needs work?</summary><p>Jog movement seeks. Vinyl physics, controller LED output, automatic beat grids, key lock, Bank B and persistent playlists remain open. Desktop launch tests use silence. This alpha has no live-set certification.</p></details></section></main><footer><span>Independent revival by Mazze LeCzzare Frazer<br>No affiliation with M-Audio or inMusic.</span><a href="https://github.com/mazze93/xponent/blob/main/NOTICE.md">GPL-3.0-or-later &amp; credits</a><a href="https://github.com/mazze93/xponent/releases">Releases ↗</a></footer></body></html>
