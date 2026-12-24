@@ -23,7 +23,7 @@ $verified = $false
 $watch = [Diagnostics.Stopwatch]::StartNew()
 while (!$probe.WaitForExit(500) -and $watch.Elapsed.TotalSeconds -lt 35) {
     $probe.Refresh()
-    if (!$probe.MainWindowHandle) { continue }
+    if ($probe.MainWindowHandle -eq [IntPtr]::Zero) { continue }
     $window = [Windows.Automation.AutomationElement]::FromHandle($probe.MainWindowHandle)
     $children = $window.FindAll([Windows.Automation.TreeScope]::Subtree,[Windows.Automation.Condition]::TrueCondition)
     $labels = ($children | ForEach-Object { $_.Current.Name }) -join ' '
