@@ -1,0 +1,21 @@
+name: Portable lab
+on:
+  push:
+    branches: [revival/portable-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  usb:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: docker build --output type=local,dest=usb portable
+      - run: |
+          python3 -m venv .venv
+          .venv/bin/pip install playwright==1.51.0
+          .venv/bin/python smoke.py
+      - run: cd usb && sha256sum START.md Xponent.html

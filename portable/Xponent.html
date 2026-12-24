@@ -1,0 +1,157 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Xponent • Torq revival lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101316;color:#e4e9ec;font:13px Arial,sans-serif;--a:#65d5ff;--b:#ffb455;--c:#b5ed83}
+header,footer,.row,nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}header,footer,nav{padding:10px 14px;background:linear-gradient(#3a4147,#202428);border-bottom:1px solid black}
+strong{font:bold italic 23px Arial;letter-spacing:-1px;margin-right:8px}small,label{font:11px monospace;letter-spacing:.6px;color:#cad3d9}button,select,input{font:inherit;color:inherit;accent-color:var(--c);min-width:0}button,select,input[type=search],input[type=number]{border:1px solid #060809;border-radius:4px;padding:7px;background:linear-gradient(#485159,#272d33);box-shadow:inset 0 1px #ffffff25}option{background:#24292e}button{cursor:pointer;font-weight:bold}button:hover,button:focus-visible{outline:1px solid var(--c)}button.on,button:active{color:#090c10;background:var(--c)}button:disabled{opacity:.55;cursor:default}
+main{display:grid;grid-template-columns:26% 48% 26%;padding:5px}section,article{padding:10px;background:linear-gradient(120deg,#363d44,#1d2227);border:1px solid #080a0c;border-radius:6px;min-width:0}
+#A{--c:var(--a)}#B{--c:var(--b)}h2{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;color:var(--c)}.lcd,canvas,output{background:#080e12;box-shadow:0 1px #ffffff24,inset 0 2px 6px black;color:var(--c);font:14px monospace}.lcd{padding:10px;margin-bottom:9px}.clock{font:clamp(20px,2.4vw,36px) monospace;margin:7px 0}.row{margin:7px 0}.row>*{flex:1;text-align:center}canvas{display:block;width:100%;height:100px;cursor:crosshair;touch-action:none}section canvas{height:45px}.transport button{padding:12px 4px;color:var(--c)}.transport .on{color:black}input[type=range]{width:100%;margin:3px 0}label{display:block;margin-top:5px}meter{width:100%;height:14px}.push{margin-left:auto}#msg{display:block;padding:9px 14px;min-height:36px}#list{height:26vh;overflow:auto}#list div{padding:5px 16px;display:flex;gap:10px;align-items:center;border-bottom:1px solid #2e373d}#list span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#list div:hover{background:#263644}#list p{padding:15px;color:#a8b5bd}#waves{position:relative;background:black;border:2px solid #111}#waves canvas+canvas{border-top:1px solid #515e66}#waves:after{content:'';position:absolute;top:0;bottom:0;left:50%;border-left:1px solid white;pointer-events:none}#port{max-width:230px}footer{font:12px monospace}#raw{color:var(--a)}
+@media(max-width:950px){main{grid-template-columns:50% 50%}article{grid-row:1;grid-column:1/3}#waves canvas{height:55px}section{padding:5px}.row{gap:3px}button{padding:5px}header{gap:4px}}
+</style>
+<header><strong>XPONENT</strong><small>TORQ REVIVAL / 0.2 LAB</small><button id=midi class=push>Connect MIDI</button><select id=port aria-label="MIDI input"><option value="">No input</option></select><button id=save>Save trace</button></header>
+<output id=msg role=status>Start with speakers off. Add your own tracks or drop files below. Main output starts muted.</output>
+<main><section id=A></section><article>
+<div class=row><small>WAVEFORMS</small><button id=less>−</button><span id=zoom>8 s</span><button id=more>+</button></div>
+<div id=waves><canvas id=wa></canvas><canvas id=wb></canvas></div>
+<div class=row><label>MAIN<input id=master type=range min=0 max=100 value=0></label><label>PHONES<input id=phones type=range min=0 max=100 value=0></label></div>
+<div class=row><button id=route>Check 4-channel output</button><button id=mute>MUTE ALL</button></div>
+<label>A ───────────── CROSSFADE ───────────── B<input type=range id=cross min=0 max=100 value=50></label>
+<div class=row><small id=routing>System stereo • cue disabled</small></div>
+</article><section id=B></section></main>
+<nav><b>DATABASE</b><button id=add>＋ Add tracks</button><input id=files type=file multiple accept="audio/*" hidden><input type=search id=search placeholder="Filter tracks" aria-label="Filter tracks"><small id=count class=push>0 TRACKS</small></nav>
+<div id=list><p>Drop local audio here. Choose A or B to load a stopped deck.</p></div>
+<footer>XPONENT / BANK A <span id=raw>Waiting for MIDI</span><button class=push id=clear>Clear trace</button></footer>
+<script>
+'use strict';
+const $=s=>document.getElementById(s),say=t=>$('msg').textContent=t,clip=(x,l,h)=>Math.max(l,Math.min(x,h));
+const ac=new AudioContext(),gain=(v=0)=>new GainNode(ac,{gain:v}),main=gain(),phones=gain(),xf=$('cross'),decks=[],tracks=[],trace=[],latch=new Map();
+let width=8,quad=false,access,input,swap=false;
+main.connect(ac.destination);
+function mix(){
+ for(const d of decks){
+ const a=+xf.value*Math.PI/200;
+ d.level.gain.setTargetAtTime((d.i?Math.sin(a):Math.cos(a))*d.vol.value/100,ac.currentTime,.01);
+ d.pfl.gain.setTargetAtTime(quad&&d.cue.classList.contains('on')?1:0,ac.currentTime,.01)}
+ for(const [g,id] of [[main,'master'],[phones,'phones']])g.gain.setTargetAtTime($(id).value/100,ac.currentTime,.01)
+}
+function silence(){ $('master').value=$('phones').value=0;mix();for(const g of [main,phones]){g.gain.cancelScheduledValues(ac.currentTime);g.gain.value=0}}
+$('mute').onclick=silence;
+for(const id of ['master','phones','cross'])$(id).oninput=()=>{latch.delete($(id));mix()};
+$('route').onclick=()=>{
+ silence();if(ac.destination.maxChannelCount<4)return say('Four discrete channels unavailable. Cue stays off. Select a four-channel device in system settings and reopen.');
+ try{
+ if(quad)swap=!swap;
+ ac.destination.channelCount=4;ac.destination.channelInterpretation='discrete';
+ const m=ac.createChannelMerger(4);
+ main.disconnect();phones.disconnect();
+ for(const [g,start] of [[main,swap?2:0],[phones,swap?0:2]]){
+ const split=ac.createChannelSplitter(2);g.connect(split);for(let i=0;i<2;i++)split.connect(m,i,start+i)}
+ m.connect(ac.destination);quad=true;mix();$('route').textContent='Swap pairs • mutes both';
+ $('routing').textContent=swap?'Main 3/4 • Cue 1/2':'Main 1/2 • Cue 3/4';
+ say('Verify isolation at low headphone level with speakers disconnected. Keep the output device connected.')
+ }catch(e){silence();say('Output error. Reopen before playing. '+e.message)}
+};
+navigator.mediaDevices?.addEventListener('devicechange',()=>{silence();say('Device change. Outputs muted. Reopen and verify routing.')});
+const time=x=>[Math.floor(x/60),Math.floor(x%60),Math.floor(x*100)%100].map(n=>String(n).padStart(2,'0')).join(':');
+function deck(id,i){
+ const el=$(id),q=s=>el.querySelector('.'+s);
+ el.innerHTML='<div class=lcd><h2>'+id+' / EMPTY</h2><div class=clock>00:00:00</div><canvas></canvas><div class=row><span class=remain>−00:00:00</span><span class=speed>0.00%</span></div></div><div class="row transport"><button class=set>SET</button><button class=back>CUE</button><button class=play>▶ PLAY</button></div><small>QUICKCUE / SHIFT TO CLEAR</small><div class="row marks"></div><div class=row><button class=tap>TAP</button><input aria-label="Track BPM" type=number min=30 max=300 step=.1 placeholder=BPM class=bpm><button class=sync>SYNC</button></div><div class="row loops"><small>LOOP</small></div><label>PITCH ±12%<input class=rate type=range min=-12 max=12 step=.01 value=0></label><div class="row eq"></div><meter max=1 value=0></meter><div class=row><label>LEVEL<input class=vol type=range min=0 max=100 value=70></label><button class=cue>PHONES</button></div>';
+ const d={i,el,q,vol:q('vol'),rate:q('rate'),cue:q('cue'),bpm:q('bpm'),level:gain(),pfl:gain(),an:ac.createAnalyser(),filters:[],pos:0,mark:0,marks:[],speed:1,wave:$(i?'wb':'wa'),overview:el.querySelector('canvas'),color:i?'#ffb455':'#65d5ff'};
+ decks.push(d);d.an.fftSize=512;d.samples=new Float32Array(512);
+ let chain=d.inlet=gain(1);
+ for(const [name,type,freq] of [['LOW','lowshelf',180],['MID','peaking',1100],['HIGH','highshelf',6000]]){
+ const label=document.createElement('label');label.innerHTML=name+'<input type=range min=-24 max=12 value=0>';q('eq').append(label);
+ const knob=label.firstElementChild,filter=new BiquadFilterNode(ac,{type,frequency:freq});
+ chain=chain.connect(filter);d.filters.push(knob);knob.oninput=()=>{latch.delete(knob);filter.gain.setTargetAtTime(+knob.value,ac.currentTime,.01)}
+ }
+ chain.connect(d.an);d.an.connect(d.level).connect(main);d.an.connect(d.pfl).connect(phones);
+ d.now=()=>{let x=d.pos+(d.src?(ac.currentTime-d.started)*d.speed:0);if(d.loop&&x>=d.end)x=d.start+(x-d.start)%(d.end-d.start);return Math.min(x,d.buf?.duration||0)};
+ d.stop=()=>{d.pos=d.now();if(d.src){d.src.onended=null;d.src.stop();d.src.disconnect();d.src=null}q('play').classList.remove('on');q('play').textContent='▶ PLAY'};
+ d.go=()=>{if(!d.buf||d.loading)return say('Load a track first.');ac.resume().catch(e=>say(e.message));if(d.src)return;if(d.pos>=d.buf.duration)d.pos=0;
+ const src=d.src=ac.createBufferSource();src.buffer=d.buf;src.playbackRate.value=d.speed;
+ if(d.loop){src.loop=true;src.loopStart=d.start;src.loopEnd=d.end}
+ src.connect(d.inlet);d.started=ac.currentTime;src.onended=()=>{d.stop();d.pos=0};src.start(0,d.pos);q('play').classList.add('on');q('play').textContent='Ⅱ PAUSE'};
+ d.seek=x=>{const running=!!d.src;d.stop();d.pos=clip(x,0,d.buf?.duration||0);if(running)d.go()};
+ d.unloop=()=>{if(d.loop){const x=d.now();d.loop=false;q('loops').querySelector('.on')?.classList.remove('on');d.seek(x)}};
+ q('play').onclick=()=>d.src?d.stop():d.go();q('set').onclick=()=>{d.mark=d.now();say(id+' cue '+time(d.mark))};q('back').onclick=()=>{d.stop();d.unloop();d.seek(d.mark)};
+ d.cue.onclick=()=>{if(!quad)return say('Cue disabled until four discrete channels are configured.');d.cue.classList.toggle('on');mix()};
+ d.vol.oninput=()=>{latch.delete(d.vol);mix()};
+ d.rate.oninput=()=>{latch.delete(d.rate);d.pos=d.now();d.started=ac.currentTime;d.speed=1+d.rate.value/100;if(d.src)d.src.playbackRate.value=d.speed;q('speed').textContent=(+d.rate.value).toFixed(2)+'%'};
+ let taps=[];q('tap').onclick=()=>{let t=performance.now();if(t-taps.at(-1)>2000)taps=[];taps.push(t);taps=taps.slice(-9);if(taps.length>1)d.bpm.value=(60000*(taps.length-1)/(t-taps[0])).toFixed(1)};
+ d.resetTap=()=>taps=[];
+ q('sync').onclick=()=>{const other=decks[1-i];if(!(+other.bpm.value&&+d.bpm.value))return say('Tap or enter both original BPM values.');let v=100*(other.speed*other.bpm.value/d.bpm.value-1);if(Math.abs(v)>12)return say('Tempo outside pitch range.');d.rate.value=v;d.rate.oninput();say('Tempo matched. Align beats manually.')};
+ for(let k=0;k<5;k++){const b=document.createElement('button');b.textContent=k+1;q('marks').append(b);b.onclick=e=>{if(!d.buf)return;if(e.shiftKey)delete d.marks[k];else if(d.marks[k]==null)d.marks[k]=d.now();else{d.unloop();d.seek(d.marks[k])}b.classList.toggle('on',d.marks[k]!=null)}}
+ for(const n of [4,8,16,32]){const b=document.createElement('button');b.textContent=n;q('loops').append(b);b.onclick=()=>{if(d.loop)return d.unloop();if(!d.buf||!(+d.bpm.value>0))return say('Load a track and enter its original BPM first.');d.start=d.now();d.end=d.start+60*n/d.bpm.value;if(d.end>d.buf.duration)return say('Insufficient track remaining.');d.loop=true;b.classList.add('on');d.seek(d.start)}}
+ for(const c of [d.overview,d.wave])c.onpointerdown=e=>{if(!d.buf)return;const x=e.offsetX/c.clientWidth;const target=c===d.wave?d.now()+(x-.5)*width:x*d.buf.duration;d.unloop();d.seek(target)};
+ return d
+}
+deck('A',0);deck('B',1);mix();
+async function load(d,file){
+ if(d.src||d.loading)return say('Stop the deck and wait for loading to finish.');
+ d.loading=true;say('Decoding '+file.name);
+ try{
+ const buf=await ac.decodeAudioData(await file.arrayBuffer());
+ const peaks=new Float32Array(Math.ceil(buf.length/256));
+ for(let k=0;k<buf.numberOfChannels;k++){
+ const data=buf.getChannelData(k);for(let n=0;n<data.length;n++)peaks[n>>8]=Math.max(peaks[n>>8],Math.abs(data[n]))}
+ d.unloop();d.buf=buf;d.peaks=peaks;d.pos=d.mark=0;d.marks=[];d.bpm.value='';d.resetTap();d.rate.value=0;d.rate.oninput();d.q('marks').querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+ d.el.querySelector('h2').textContent=d.el.id+' / '+file.name;draw(d,d.overview,0,buf.duration);say('Loaded '+file.name+' • main '+$('master').value+'%')
+ }catch(e){say('Unable to decode '+file.name+' • '+e.message)}finally{d.loading=false}
+}
+function draw(d,c,from,span){
+ const w=c.width=c.clientWidth,h=c.height=c.clientHeight,ctx=c.getContext('2d');ctx.fillStyle='#253039';
+ const beat=+d.bpm.value>=30&&+d.bpm.value<=300?60/d.bpm.value:1;
+ if(c===d.wave)for(let t=Math.ceil(from/beat)*beat;t<from+span;t+=beat)ctx.fillRect(Math.round((t-from)*w/span),0,1,h);
+ ctx.fillRect(0,h/2,w,1);if(!d.buf)return;
+ const scale=d.buf.sampleRate/256;ctx.fillStyle=d.color;
+ for(let x=0;x<w;x++){let p=0;for(let j=Math.floor((from+x*span/w)*scale);j<(from+(x+1)*span/w)*scale;j++)p=Math.max(p,d.peaks[j]||0);ctx.fillRect(x,h*(1-p)/2,1,p*h)}
+ ctx.fillStyle='#fff';for(const t of d.marks)if(t!=null)ctx.fillRect((t-from)*w/span,0,2,h/3)
+}
+let last=0;
+function frame(t){requestAnimationFrame(frame);if(t-last<32)return;last=t;
+ for(const d of decks){const x=d.now();draw(d,d.wave,x-width/2,width);if(!d.buf)continue;
+ d.q('clock').textContent=time(x);d.q('remain').textContent='−'+time(d.buf.duration-x);
+ const c=d.overview;draw(d,c,0,d.buf.duration);const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(c.width*x/d.buf.duration,0,2,c.height);
+ d.an.getFloatTimeDomainData(d.samples);let peak=0;for(const s of d.samples)peak=Math.max(peak,Math.abs(s));d.el.querySelector('meter').value=peak}}
+requestAnimationFrame(frame);
+for(const [id,f] of [['less',2],['more',.5]])$(id).onclick=()=>{$('zoom').textContent=(width=clip(width*f,2,32))+' s'};
+function render(){const root=$('list');root.replaceChildren();$('count').textContent=tracks.length+' TRACKS';
+ for(const file of tracks.filter(f=>f.name.toLowerCase().includes($('search').value.toLowerCase()))){
+ const row=document.createElement('div'),name=document.createElement('span');name.textContent=file.name;row.append(name);
+ for(const d of decks){const b=document.createElement('button');b.textContent='Load '+d.el.id;b.onclick=()=>load(d,file);row.append(b)}root.append(row)}}
+$('search').oninput=render;$('add').onclick=()=>$('files').click();$('files').onchange=e=>{tracks.push(...e.target.files);render()};
+window.ondragover=e=>e.preventDefault();window.ondrop=e=>{e.preventDefault();tracks.push(...e.dataTransfer.files);render()};
+function pickup(el,x){
+ const target=(el.value-el.min)/(el.max-el.min),prev=latch.get(el);
+ if(prev===true||Math.abs(x-target)<.018||(prev!=null&&(prev-target)*(x-target)<=0)){
+ el.value=+el.min+x*(el.max-el.min);el.oninput();latch.set(el,true)
+ }else latch.set(el,x)
+}
+function receive(e){
+ if(e.data.length!==3)return;
+ const [s,n,v]=e.data,ch=s&15,t=s&240;
+ if(![128,144,176,224].includes(t))return;
+ if(trace.length<20000)trace.push([Math.round(e.timeStamp),s,n,v]);
+ $('raw').textContent=trace.length+' events • '+[s,n,v].map(x=>x.toString(16).padStart(2,'0')).join(' ')+(trace.length===20000?' • FULL':'');
+ if(ch===2&&t===176&&n===7)return pickup(xf,v/127);
+ const d=decks[ch];if(!d)return;
+ if(t===224)return pickup(d.rate,(n+128*v)/16383);
+ if(t===176){
+ if(n===7)pickup(d.vol,v/127);
+ if(n>=8&&n<=10)pickup(d.filters[n-8],v/127);
+ if(n===22&&d.buf&&v!==64)d.seek(d.now()+(v-64)*.015);
+ return}
+ if(t!==144||!v)return;
+ const key={36:'play',35:'back',20:'cue',2:'sync'}[n];if(key)d.q(key).click();
+ if(n>=23&&n<=27)d.q('marks').children[n-23].click();
+ if(n>=37&&n<=40)d.q('loops').children[n-36].click();
+ if(n===42)d.unloop()
+}
+function detach(){if(input)input.onmidimessage=null;input=null;latch.clear();silence()}
+function ports(){const p=$('port');p.replaceChildren(new Option('Select input',''));for(const x of access.inputs.values())if(x.state==='connected')p.add(new Option(x.name,x.id));p.value=input?.id||''}
+$('port').onchange=()=>{detach();input=access.inputs.get($('port').value);trace.length=0;if(input)input.onmidimessage=receive;say('Outputs muted. '+(input?'Listening to '+input.name:'No input selected.'))};
+$('midi').onclick=async()=>{try{if(!navigator.requestMIDIAccess)throw Error('Use desktop Chrome or Edge with MIDI enabled.');if(!access)access=await navigator.requestMIDIAccess({sysex:false});ports();access.onstatechange=()=>{if(input?.state==='disconnected'){detach();say('Controller disconnected. Outputs muted.')}ports()};say('Select the Xponent control input. Changing ports clears the trace.')}catch(e){say('MIDI unavailable • '+e.message)}};
+$('clear').onclick=()=>{trace.length=0;$('raw').textContent='Trace cleared'};
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:1,columns:['ms','status','data1','data2'],events:trace})],{type:'application/json'}));a.download='Xponent-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
+</script></html>
