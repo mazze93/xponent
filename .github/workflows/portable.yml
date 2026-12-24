@@ -1,7 +1,7 @@
 name: Portable lab
 on:
   push:
-    branches: [revival/portable-lab]
+    branches: [revival/portable-lab, revival/deck-effects]
   workflow_dispatch:
 permissions:
   contents: read
