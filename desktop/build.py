@@ -36,7 +36,9 @@ shutil.copy('portable/Xponent.html',dest)
 shutil.copy('portable/START.md',root)
 if mac:run('codesign','--force','--deep','--sign','-',app)
 run(exe.resolve(),'--xponent-smoke')
-out='Xponent-0.2-'+target
+import json
+version=json.loads(Path('desktop/package.json').read_text())['version']
+out='Xponent-'+version+'-'+target
 if mac:run('ditto','-c','-k','--keepParent',root,out+'.zip')
 else:shutil.make_archive(out,'zip','.',root)
 print(out,sha(out+'.zip'))

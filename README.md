@@ -75,3 +75,9 @@ Run node Tests/check.js from this directory. Python 3.9+ Tests/build.py regenera
 ## Continuous integration
 
 [GitHub Actions](https://github.com/mazze93/xponent/actions) runs the MIDI simulation, native installer tests and XML regeneration on Windows Server 2025 x64 and macOS 15. Run `node --test Tests/native.test.js` locally with Node 22 or newer. These tests use isolated profiles and suppress launching the application. Windows CI separately installs the official x64 Mixxx MSI after checking its vendor checksum and runs the executable with --version. A passing run cannot establish MIDI port access, mapping acceptance by Mixxx, physical feedback, audio separation or Windows 11 behavior. Record those observations using the bench check above.
+
+## Release engineering
+
+The canonical SemVer is in desktop/package.json. Use MAJOR.MINOR.PATCH with an optional alpha.N, beta.N or rc.N suffix. A new version on main triggers the portable workflow to publish four ZIPs with SHA-256 checksums after the USB, mapping and desktop tests pass. Prerelease versions are marked in GitHub. Existing published versions are never overwritten. Review RELEASE.md and the download links in docs/ for every bump. Keep the hardware status accurate.
+
+[Downloads](https://github.com/mazze93/xponent/releases) · [Controller guide](https://mazze93.github.io/xponent/guide.html) · [Build log](https://mazze93.github.io/xponent/log.html)
