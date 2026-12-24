@@ -1,4 +1,8 @@
-# Xponent • Torq revival
+# Xponent
+
+[GPL-3.0-or-later](LICENSE) · [Notices and source](NOTICE.md) · [Get the app](https://github.com/mazze93/xponent/releases)
+
+## Torq revival
 
 The primary build is the standalone two-deck lab. It runs locally and includes three effects slots per deck. Hardware calibration, audio isolation, visual fidelity and release signing remain open. No original Torq binaries are included.
 

@@ -5,3 +5,5 @@ A first public test build of the independent Torq revival for M-Audio Xponent. T
 Keep speakers disconnected during setup. Select Capture only before connecting MIDI. Physical mappings and headphone isolation still need verification. Avoid live use.
 
 [Setup and troubleshooting](https://mazze93.github.io/xponent/guide.html) · [Build log](https://mazze93.github.io/xponent/log.html)
+
+[GPL-3.0-or-later](https://github.com/mazze93/xponent/blob/main/LICENSE) · Download the matching Source code ZIP below for project source and build scripts. Electron and Chromium notices accompany desktop builds.

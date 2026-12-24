@@ -28,3 +28,6 @@ Partial bank A. Jog seeks, no vinyl emulation yet. No LED transmission, automati
 Build from repository root with Docker BuildKit
     docker build --output type=local,dest=usb portable
 The scratch stage exports only the two runtime files. No container daemon is used on the recipient machine.
+
+## License
+GPL-3.0-or-later. See LICENSE and NOTICE.md in the ZIP or the desktop package's Xponent-source-notices folder. Corresponding project source is available from the same GitHub release.

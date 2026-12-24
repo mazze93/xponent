@@ -7,6 +7,8 @@ if not re.fullmatch(rf'{number}\.{number}\.{number}(?:-(?:alpha|beta|rc)\.{numbe
     raise SystemExit('Expected MAJOR.MINOR.PATCH with optional alpha.N, beta.N or rc.N')
 name = f'Xponent-{v}-USB.zip'
 with zipfile.ZipFile(name,'w',zipfile.ZIP_DEFLATED) as z:
+    for notice in ('LICENSE','NOTICE.md'):
+        z.write(notice, 'Xponent/'+notice)
     for item in ('START.md','Xponent.html'):
         src = Path('usb') / item
         if src.read_bytes() != (Path('portable') / item).read_bytes():

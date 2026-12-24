@@ -34,6 +34,9 @@ dest.mkdir()
 for name in ['package.json','main.js']:shutil.copy('desktop/'+name,dest)
 shutil.copy('portable/Xponent.html',dest)
 shutil.copy('portable/START.md',root)
+license_dir=root/'Xponent-source-notices'
+license_dir.mkdir()
+for name in ['LICENSE','NOTICE.md']:shutil.copy(name,license_dir)
 if mac:run('codesign','--force','--deep','--sign','-',app)
 run(exe.resolve(),'--xponent-smoke')
 import json
