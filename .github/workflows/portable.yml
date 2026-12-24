@@ -19,3 +19,24 @@ jobs:
           .venv/bin/pip install playwright==1.51.0
           .venv/bin/python smoke.py
       - run: cd usb && sha256sum START.md Xponent.html
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2025, macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python3 desktop/build.py
+        if: runner.os == 'macOS'
+      - run: python desktop/build.py
+        if: runner.os == 'Windows'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Xponent-${{ matrix.os }}
+          path: Xponent-0.2-*.zip
+          if-no-files-found: error
+          retention-days: 14

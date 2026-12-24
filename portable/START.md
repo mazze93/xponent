@@ -1,5 +1,7 @@
 # Xponent 0.2 • Torq revival lab
 
+Desktop test archives include a pinned Electron runtime. Extract the full archive on a local disk or compatible USB drive. Open Xponent.exe or Xponent.app. Leave security protections enabled. Windows builds lack publisher signing and Mac builds are ad hoc signed only. If blocked, use the browser edition. Desktop runtime settings may remain in your user profile.
+
 Extract the folder onto a USB drive. Open Xponent.html in desktop Chrome or Edge. No server, extensions, installers or network needed. Leave browser security enabled. If MIDI access is blocked, record the browser and error. The USB build uses the host browser. Docker is only for assembling the files.
 
 ## First session

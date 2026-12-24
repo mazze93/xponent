@@ -7,14 +7,19 @@ with wave.open(f,'wb') as w:
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),args=['--mute-audio'])
  p=b.new_page();errors=[];p.on('pageerror',lambda e: errors.append(str(e)))
+ def until(expr):
+  for _ in range(100):
+   if p.evaluate(expr):return
+   p.wait_for_timeout(50)
+  raise AssertionError((expr,errors,p.inner_text("#msg")))
  p.goto(Path('usb/Xponent.html').resolve().as_uri())
  p.set_input_files('#files',dict(name='silence.wav',mimeType='audio/wav',buffer=f.getvalue()))
  for a in 'AB':
   p.get_by_text('Load '+a).click()
-  p.wait_for_function("document.querySelector('#"+a+" h2').textContent.includes('silence')")
+  until("document.querySelector('#"+a+" h2').textContent.includes('silence')")
   p.fill('#'+a+' .bpm','120')
   p.click('#'+a+' .play')
- p.wait_for_function('decks.every(d=>d.now()>.04)')
+ until('decks.every(d=>d.now()>.04)')
  p.click('#A .marks button:first-child');p.click('#A .loops button')
  assert p.evaluate('decks[0].src.loop && !decks[1].src.loop')
  p.click('#A .back');p.click('#B .play')
