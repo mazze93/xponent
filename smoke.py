@@ -32,3 +32,29 @@ with sync_playwright() as pw:
   p.set_viewport_size(dict(width=width,height=820));print(width,p.evaluate('document.body.scrollWidth'))
  p.screenshot(path='check.png',full_page=True)
  print(errors);assert not errors
+ for width in [780,951,1024,1320]:
+  p.set_viewport_size(dict(width=width,height=820))
+  assert p.evaluate("Array.from(document.querySelectorAll('.fx')).every(r=>r.scrollWidth<=r.clientWidth+1)")
+ assert p.locator('.fx').count()==6
+ for side in 'AB':
+  for slot in p.locator('#'+side+' .fx').all():
+   for name in ['Flanger','Phaser','Reverb','Distortion','Dual-Filter','Delay']:
+    slot.locator('select').select_option(label=name)
+    assert slot.locator('button').inner_text()=='OFF'
+    slot.locator('button').click()
+    assert slot.locator('button').inner_text()=='ON'
+  assert p.locator('#'+side+' .fx .on').count()==3
+  p.click('#'+side+' .bypass')
+  assert not p.locator('.fx .on').count()
+ assert p.evaluate("""()=>{
+  const send=(s,n,v)=>receive({data:[s,n,v],timeStamp:20});
+  send(145,12,127);send(145,12,0);
+  const a=decks[0].fx[0], b=decks[1].fx[0];
+  if(a.toggle.textContent!=='OFF'||b.toggle.textContent!=='ON')return false;
+  send(177,12,0);if(b.amount.value!== '50')return false;
+  send(177,12,64);send(177,12,127);
+  send(145,15,127);
+  return b.amount.value==='100' && a.amount.value==='50' && b.toggle.textContent==='OFF' && main.gain.value===0
+ }""")
+ assert not errors,errors
+ print('PASS: six slots, 36 effect selections, bypass, deck isolation, simulated MIDI pickup and mute')

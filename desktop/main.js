@@ -17,7 +17,23 @@ app.whenReady().then(async()=>{
  if(test)setTimeout(()=>app.exit(2),20000);
  await win.loadURL(url);
  if(test){
- const ok=await win.webContents.executeJavaScript("document.querySelectorAll('section .play').length===2 && typeof navigator.requestMIDIAccess==='function' && typeof require==='undefined' && document.getElementById('master').value==='0'");
+ const ok=await win.webContents.executeJavaScript(`(async()=>{
+  if(document.querySelectorAll('section .play').length!==2 || typeof navigator.requestMIDIAccess!=='function' || typeof require!=='undefined' || document.getElementById('master').value!=='0')return false;
+  if(document.querySelectorAll('.fx').length!==6)return false;
+  for(const d of decks){
+   d.buf=ac.createBuffer(2,ac.sampleRate*3,ac.sampleRate);
+   d.q('play').click();
+   if(!d.src)return false;
+   for(const f of d.fx)f.toggle.click();
+   if(d.el.querySelectorAll('.fx .on').length!==3)return false;
+   d.el.querySelector('.bypass').click();
+   if(document.querySelector('.fx .on'))return false;
+  }
+  await new Promise(resolve=>setTimeout(resolve,300));
+  const moving=decks.every(d=>d.now()>0);
+  decks.forEach(d=>d.stop());
+  return moving && decks.every(d=>!d.src) && main.gain.value===0 && phones.gain.value===0
+ })()`,true);
  app.exit(ok?0:1)
  }
 }).catch(e=>{console.error(e);app.exit(3)});
