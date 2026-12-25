@@ -15,7 +15,7 @@ main{display:grid;grid-template-columns:26% 48% 26%;padding:5px}section,article{
 .fx label{min-width:0;font:10px monospace;margin:0}.fx input{display:block;height:12px}
 @media(min-width:951px) and (max-width:1080px){.fx{gap:3px;grid-template-columns:29px 72px 1fr 1fr}}
 </style>
-<header><strong>XPONENT</strong><small>TORQ REVIVAL / 0.2 LAB</small><button id=midi class=push>Connect MIDI</button><select id=port aria-label="MIDI input"><option value="">No input</option></select><button id=save>Save trace</button></header>
+<header><strong>XPONENT</strong><small>TORQ REVIVAL / 0.2 LAB</small><button id=midi class=push>Connect MIDI</button><select id=port aria-label="MIDI input"><option value="">No input</option></select><label><input id=bench type=checkbox>Capture only</label><button id=save>Save trace</button></header>
 <output id=msg role=status>Start with speakers off. Add your own tracks or drop files below. Main output starts muted.</output>
 <main><section id=A></section><article>
 <div class=row><small>WAVEFORMS</small><button id=less>−</button><span id=zoom>8 s</span><button id=more>+</button></div>
@@ -32,9 +32,17 @@ main{display:grid;grid-template-columns:26% 48% 26%;padding:5px}section,article{
 'use strict';
 const $=s=>document.getElementById(s),say=t=>$('msg').textContent=t,clip=(x,l,h)=>Math.max(l,Math.min(x,h));
 const ac=new AudioContext(),gain=(v=0)=>new GainNode(ac,{gain:v}),main=gain(),phones=gain(),xf=$('cross'),decks=[],tracks=[],trace=[],latch=new Map();
-let width=8,quad=false,access,input,swap=false;
+let width=8,quad=false,access,input,swap=false,routeInvalid=false;
+function invalidateRoute(){
+ routeInvalid=true;quad=false;silence();
+ for(const id of ['master','phones','route'])$(id).disabled=true;
+ for(const d of decks)d.cue.classList.remove('on');
+ $('routing').textContent='Output locked • reopen to verify';
+ say('Audio device or routing changed. Save the trace, then reopen to check outputs.')
+}
 main.connect(ac.destination);
 function mix(){
+ if(routeInvalid||$('bench').checked){$('master').value=$('phones').value=0}
  for(const d of decks){
  const a=+xf.value*Math.PI/200;
  d.level.gain.setTargetAtTime((d.i?Math.sin(a):Math.cos(a))*d.vol.value/100,ac.currentTime,.01);
@@ -56,9 +64,9 @@ $('route').onclick=()=>{
  m.connect(ac.destination);quad=true;mix();$('route').textContent='Swap pairs • mutes both';
  $('routing').textContent=swap?'Main 3/4 • Cue 1/2':'Main 1/2 • Cue 3/4';
  say('Verify isolation at low headphone level with speakers disconnected. Keep the output device connected.')
- }catch(e){silence();say('Output error. Reopen before playing. '+e.message)}
+ }catch(e){invalidateRoute();say('Output error. Reopen before playing. '+e.message)}
 };
-navigator.mediaDevices?.addEventListener('devicechange',()=>{silence();say('Device change. Outputs muted. Reopen and verify routing.')});
+navigator.mediaDevices?.addEventListener('devicechange',invalidateRoute);
 const time=x=>[Math.floor(x/60),Math.floor(x%60),Math.floor(x*100)%100].map(n=>String(n).padStart(2,'0')).join(':');
 // Three independent serial inserts per deck, ahead of the EQ and cue split.
 // Modulators connect only to AudioParams. All signal paths originate at the deck.
@@ -205,7 +213,7 @@ function draw(d,c,from,span){
  const w=c.width=c.clientWidth,h=c.height=c.clientHeight,ctx=c.getContext('2d');ctx.fillStyle='#253039';
  const beat=+d.bpm.value>=30&&+d.bpm.value<=300?60/d.bpm.value:1;
  if(c===d.wave)for(let t=Math.ceil(from/beat)*beat;t<from+span;t+=beat)ctx.fillRect(Math.round((t-from)*w/span),0,1,h);
- ctx.fillRect(0,h/2,w,1);if(!d.buf)return;
+ ctx.fillRect(0,h/2,w,1);if(!d.buf||!d.peaks)return;
  const scale=d.buf.sampleRate/256;ctx.fillStyle=d.color;
  for(let x=0;x<w;x++){let p=0;for(let j=Math.floor((from+x*span/w)*scale);j<(from+(x+1)*span/w)*scale;j++)p=Math.max(p,d.peaks[j]||0);ctx.fillRect(x,h*(1-p)/2,1,p*h)}
  ctx.fillStyle='#fff';for(const t of d.marks)if(t!=null)ctx.fillRect((t-from)*w/span,0,2,h/3)
@@ -214,6 +222,7 @@ let last=0;
 function frame(t){requestAnimationFrame(frame);if(t-last<32)return;last=t;
  for(const d of decks){const x=d.now();draw(d,d.wave,x-width/2,width);if(!d.buf)continue;
  d.q('clock').textContent=time(x);d.q('remain').textContent='−'+time(d.buf.duration-x);
+ if(!d.peaks)continue;
  const c=d.overview;draw(d,c,0,d.buf.duration);const ctx=c.getContext('2d');ctx.fillStyle='white';ctx.fillRect(c.width*x/d.buf.duration,0,2,c.height);
  d.an.getFloatTimeDomainData(d.samples);let peak=0;for(const s of d.samples)peak=Math.max(peak,Math.abs(s));d.el.querySelector('meter').value=peak}}
 requestAnimationFrame(frame);
@@ -236,6 +245,7 @@ function receive(e){
  if(![128,144,176,224].includes(t))return;
  if(trace.length<20000)trace.push([Math.round(e.timeStamp),s,n,v]);
  $('raw').textContent=trace.length+' events • '+[s,n,v].map(x=>x.toString(16).padStart(2,'0')).join(' ')+(trace.length===20000?' • FULL':'');
+ if($('bench').checked)return;
  if(ch===2&&t===176&&n===7)return pickup(xf,v/127);
  const d=decks[ch];if(!d)return;
  if(n>=12&&n<=15&&(t===176||t===144)){
@@ -255,10 +265,15 @@ function receive(e){
  if(n>=37&&n<=40)d.q('loops').children[n-36].click();
  if(n===42)d.unloop()
 }
+$('bench').onchange=()=>{
+ latch.clear();silence();
+ for(const id of ['master','phones','route'])$(id).disabled=routeInvalid||$('bench').checked;
+ say($('bench').checked?'Capture only • muted • MIDI commands disabled':'Capture ended • outputs remain at zero')
+};
 function detach(){if(input)input.onmidimessage=null;input=null;latch.clear();silence()}
 function ports(){const p=$('port');p.replaceChildren(new Option('Select input',''));for(const x of access.inputs.values())if(x.state==='connected')p.add(new Option(x.name,x.id));p.value=input?.id||''}
-$('port').onchange=()=>{detach();input=access.inputs.get($('port').value);trace.length=0;if(input)input.onmidimessage=receive;say('Outputs muted. '+(input?'Listening to '+input.name:'No input selected.'))};
-$('midi').onclick=async()=>{try{if(!navigator.requestMIDIAccess)throw Error('Use desktop Chrome or Edge with MIDI enabled.');if(!access)access=await navigator.requestMIDIAccess({sysex:false});ports();access.onstatechange=()=>{if(input?.state==='disconnected'){detach();say('Controller disconnected. Outputs muted.')}ports()};say('Select the Xponent control input. Changing ports clears the trace.')}catch(e){say('MIDI unavailable • '+e.message)}};
+$('port').onchange=()=>{if(trace.length){ports();say('Trace preserved. Save and clear it before switching ports.');return}detach();input=access.inputs.get($('port').value);if(input)input.onmidimessage=receive;say('Outputs muted. '+(input?'Listening to '+input.name:'No input selected.'))};
+$('midi').onclick=async()=>{try{if(!navigator.requestMIDIAccess)throw Error('Use desktop Chrome or Edge with MIDI enabled.');if(!access)access=await navigator.requestMIDIAccess({sysex:false});ports();access.onstatechange=()=>{if(input?.state==='disconnected'){detach();say('Controller disconnected. Outputs muted.')}ports()};say('Select the Xponent control input. Save and clear a trace before switching ports.')}catch(e){say('MIDI unavailable • '+e.message)}};
 $('clear').onclick=()=>{trace.length=0;$('raw').textContent='Trace cleared'};
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({schema:1,columns:['ms','status','data1','data2'],events:trace})],{type:'application/json'}));a.download='Xponent-trace.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)};
 </script></html>

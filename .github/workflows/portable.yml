@@ -1,7 +1,9 @@
 name: Portable lab
 on:
   push:
-    branches: [revival/portable-lab, revival/deck-effects]
+    branches: [main, 'revival/**', 'integration/**', 'hardware/**']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -19,6 +21,12 @@ jobs:
           .venv/bin/pip install playwright==1.51.0
           .venv/bin/python smoke.py
       - run: cd usb && sha256sum START.md Xponent.html
+      - run: python3 Tests/package_usb.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Xponent-USB
+          path: Xponent-*-USB.zip
+          if-no-files-found: error
   desktop:
     strategy:
       fail-fast: false
@@ -37,6 +45,52 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Xponent-${{ matrix.os }}
-          path: Xponent-0.2-*.zip
+          path: Xponent-*.zip
           if-no-files-found: error
           retention-days: 14
+  mapping:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: [usb, desktop, mapping]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.repository == 'mazze93/xponent'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: xponent-release
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: dist
+          pattern: Xponent-*
+          merge-multiple: true
+      - name: Publish a new version only after all platform checks pass
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          v=$(jq -er '.version' desktop/package.json)
+          tag="v$v"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Existing release left unchanged"
+            exit 0
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Existing tag requires manual review"
+            exit 1
+          fi
+          cd dist
+          assets=()
+          for platform in USB win32-x64 darwin-arm64 darwin-x64; do
+            f="Xponent-$v-$platform.zip"
+            unzip -tq "$f"
+            assets+=("$f")
+          done
+          sha256sum "${assets[@]}" > SHA256SUMS.txt
+          flags=()
+          if [[ "$v" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "Xponent $tag" --notes-file ../RELEASE.md "${flags[@]}" "${assets[@]}" SHA256SUMS.txt

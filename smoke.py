@@ -58,3 +58,22 @@ with sync_playwright() as pw:
  }""")
  assert not errors,errors
  print('PASS: six slots, 36 effect selections, bypass, deck isolation, simulated MIDI pickup and mute')
+ p.check('#bench')
+ assert p.evaluate("""()=>{
+  const count=trace.length;
+  receive({data:[144,36,127],timeStamp:1234});
+  if(trace.length!==count+1||decks[0].src||!$('master').disabled)return false;
+  access={inputs:new Map()};
+  $('port').onchange();
+  return trace.length===count+1 && trace.at(-1)[0]===1234 && !input
+ }""")
+ p.click('#clear')
+ p.uncheck('#bench')
+ assert p.evaluate("""()=>{
+  if(trace.length||$('master').disabled)return false;
+  invalidateRoute();$('master').value=100;mix();
+  return !quad && $('master').disabled && $('route').disabled &&
+    $('master').value==='0' && $('phones').value==='0'
+ }""")
+ assert not errors,errors
+ print('PASS: capture isolation, trace preservation and audio device lockout')
